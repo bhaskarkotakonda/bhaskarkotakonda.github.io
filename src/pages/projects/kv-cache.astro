@@ -1,0 +1,81 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+
+const steps = [
+  { n: 1, what: "Trace ingestion (BurstGPT/Mooncake shapes → unified requests)", state: "Skeleton done" },
+  { n: 2, what: "Simulation core (SimPy — GPU idle/active/preempted, trivial policy)", state: "Skeleton done" },
+  { n: 3, what: "Policy engine (quota + borrowing + preemption cascade)", state: "Not started" },
+  { n: 4, what: "Cost + SLO engine ($/M tokens meeting SLO)", state: "Not started" },
+  { n: 5, what: "Stress validation", state: "Not started" },
+  { n: 6, what: "KV config + tier model", state: "Not started" },
+  { n: 7, what: "Cache simulator (LRU vs reuse-frequency)", state: "Not started" },
+  { n: 8, what: "Endurance cost model (WAF → DWPD → $/TB written)", state: "Not started" },
+  { n: 9, what: "Load-vs-recompute crossover engine", state: "Not started" },
+  { n: 10, what: "Streamlit front end", state: "Not started" },
+  { n: 11, what: "Memo + packaging", state: "Not started" },
+];
+---
+
+<BaseLayout title="Where should compute and KV cache live?" description="A simulator that prices GPU allocation policy and KV-cache placement in dollars per million tokens that meet the SLO — with SSD wear counted as a real cost.">
+  <section class="container-narrow py-20 md:py-32">
+    <header class="mb-12">
+      <p class="text-sm text-os-muted mb-3"><a href="/projects" class="hover:underline">← Projects</a></p>
+      <h1 class="text-4xl md:text-5xl font-extrabold mb-4">Where should compute and KV cache live?</h1>
+      <span class="inline-block text-xs font-medium px-2 py-1 bg-os-accent/10 text-os-accent rounded">In build</span>
+    </header>
+
+    <div class="space-y-10 text-os-muted leading-relaxed">
+      <p class="text-xl text-os-black">
+        The claim: allocation policy, not GPU count, decides cost per token at an SLO — and KV cache on NVMe is an endurance trade, not free memory.
+      </p>
+
+      <div>
+        <h2 class="text-2xl font-bold text-os-black mb-3">What this is</h2>
+        <p class="mb-3">
+          One simulator with one cost engine, and a memo. <strong class="text-os-black">Part 1</strong> allocates a fixed
+          H100 fleet between three tenants — a bursty research team, a product team with a strict TTFT SLO, and a
+          preemptible batch workload — and prices the allocation policy in dollars per million tokens
+          <em>that meet the SLO</em>.
+        </p>
+        <p>
+          <strong class="text-os-black">Part 2</strong> asks where KV cache should live — HBM, DRAM, NVMe, or a remote
+          SSD pod — and prices the SSD wear everyone else treats as free.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="text-2xl font-bold text-os-black mb-3">The numbers it runs on</h2>
+        <ul class="list-disc pl-5 space-y-2">
+          <li>Llama-3-70B KV cache: ~320 KB per token; one 8k-token sequence ≈ 2.6 GB.</li>
+          <li>Tier bandwidth: HBM ~3 TB/s · DRAM ~200 GB/s · Gen5 NVMe ~14 GB/s · remote SSD pod ~6 GB/s.</li>
+          <li>SSD wear: ~$0.075 per TB written at a write-amplification factor of ~4.</li>
+          <li>All parameters are labelled estimates until verified against primary sources — the labelling ships with the numbers, not in a footnote.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="text-2xl font-bold text-os-black mb-3">Progress</h2>
+        <div class="space-y-2">
+          {steps.map((s) => (
+            <div class="flex items-baseline justify-between gap-4 border-b border-os-light pb-2">
+              <p><span class="text-os-black font-medium">{s.n}.</span> {s.what}</p>
+              <span class="text-sm whitespace-nowrap">{s.state}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <h2 class="text-2xl font-bold text-os-black mb-3">First smoke run — plumbing, not results</h2>
+        <p class="mb-3">
+          Steps 1–2 run a real BurstGPT trace window (427 requests) through the simulator on a fixed 8-GPU fleet with a
+          trivial static-priority policy. As recorded, the trace is sparse — 4.2% utilisation, no queueing. With arrivals
+          time-compressed ×30 (standard trace-replay load scaling, labelled as such), utilisation hits 95.9% with 86
+          preemptions: Product's mean wait stays at 1.3s with zero preemptions, while Batch waits 33.8s and takes 55 of
+          the preemptions. That is the priority scaffolding working as designed — the policy engine in step 3 is where
+          the actual argument starts.
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
