@@ -3,6 +3,13 @@ import "../../../styles/global.css";
 import { getSupabaseAdmin } from "../../../os/lib/supabase";
 import { marked } from "marked";
 
+// This route needs a server runtime (per-request Supabase lookup).
+// Static builds (GitHub Pages) have none, so it prerenders no paths there;
+// server deployments ignore getStaticPaths and serve it dynamically.
+export async function getStaticPaths() {
+  return [];
+}
+
 const { id } = Astro.params;
 
 if (!id) return Astro.redirect("/os/library");
